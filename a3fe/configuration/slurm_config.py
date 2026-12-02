@@ -23,7 +23,10 @@ class SlurmConfig(_BaseModel):
 
     partition: str = _Field("default", description="SLURM partition to submit to.")
     time: str = _Field("24:00:00", description="Time limit for the SLURM job.")
-    gres: str = _Field("gpu:1", description="Resources to request - normally one GPU.")
+    gres: str = _Field(
+        "gpu:1",
+        description="Resources to request. Set to an empty string to omit --gres.",
+    )
     nodes: int = _Field(1, ge=1)
     ntasks_per_node: int = _Field(1, ge=1)
     output: str = _Field(
@@ -31,6 +34,10 @@ class SlurmConfig(_BaseModel):
     )
     extra_options: _Dict[str, str] = _Field(
         {}, description="Extra options to pass to SLURM. For example, {'account': 'qt'}"
+    )
+    prepend_script_lines: _List[str] = _Field(
+        default_factory=list,
+        description="Lines to write after the SLURM directives and before the job command.",
     )
     queue_check_interval: int = _Field(
         30, ge=1, description="Interval in seconds between SLURM queue status checks."
@@ -67,23 +74,31 @@ class SlurmConfig(_BaseModel):
         # First, write the script to a file
         script_path = _os.path.join(run_dir, f"{script_name}.sh")
 
-        script = (
-            "#!/bin/bash\n"
-            f"#SBATCH --partition={self.partition}\n"
-            f"#SBATCH --time={self.time}\n"
-            f"#SBATCH --gres={self.gres}\n"
-            f"#SBATCH --nodes={self.nodes}\n"
-            f"#SBATCH --ntasks-per-node={self.ntasks_per_node}\n"
-            f"#SBATCH --output={self.output}\n"
+        slurm_attributes = (
+            "partition",
+            "time",
+            "gres",
+            "nodes",
+            "ntasks_per_node",
+            "output",
         )
+        script_lines = ["#!/bin/bash"]
+        for attribute in slurm_attributes:
+            value = getattr(self, attribute)
+            if value:
+                option = attribute.replace("_", "-")
+                script_lines.append(f"#SBATCH --{option}={value}")
 
         for key, value in self.extra_options.items():
-            script += f"#SBATCH --{key}={value}\n"
+            script_lines.append(f"#SBATCH --{key}={value}")
 
-        script += f"\n{cmd}\n"
+        script_lines.append("")
+        # Use the default for configurations saved before this field was added.
+        script_lines.extend(getattr(self, "prepend_script_lines", ()))
+        script_lines.append(cmd)
 
         with open(script_path, "w") as f:
-            f.write(script)
+            f.write("\n".join(script_lines) + "\n")
 
         return ["sbatch", f"--chdir={run_dir}", script_path]
 
@@ -101,7 +116,8 @@ class SlurmConfig(_BaseModel):
         str
             The base name of the SLURM output file.
         """
-        return run_dir + "/" + self.output.split("%")[0]
+        output = self.extra_options.get("output", self.output) or "slurm-%j.out"
+        return _os.path.join(run_dir, output.split("%", 1)[0])
 
     @classmethod
     def get_default_partition(cls) -> "str":
