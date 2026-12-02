@@ -5,6 +5,9 @@ Change Log
 Unreleased
 ====================
 
+- Fixed SOMD bound-leg setup to use the first ensemble_equilibration's Boresch restraint for both production and the analytical correction.
+- Added ``SlurmConfig.prepend_script_lines`` for job setup commands. Generated SLURM scripts now omit empty built-in options such as ``gres=""``.
+
 0.5.0
 ====================
 
