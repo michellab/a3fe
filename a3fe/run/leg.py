@@ -699,9 +699,13 @@ class Leg(_SimulationRunner):
             # Create a separate config for this stage
             stage_config = self.engine_config.copy()
             stage_config.set_ligand_charge(lig_charge)
+            if self.leg_type == _LegType.BOUND:
+                # All repeats use the first restraint for the analytical correction.
+                stage_config.load_boresch_restraints(
+                    f"{self.base_dir}/ensemble_equilibration_1/restraint_1.txt"
+                )
 
-            # Copy the final coordinates from the ensemble equilibration stage to the stage input directory
-            # and, if this is the bound stage, read in the restraints
+            # Copy each ensemble member's final coordinates to the stage input directory.
             coordinate_prefix, coordinate_extension = (
                 self.engine_backend.coordinate_prefix_and_extension
             )
@@ -712,11 +716,6 @@ class Leg(_SimulationRunner):
                     f"{ens_equil_output_dir}/{coordinate_file}",
                     f"{stage_input_dir}/{coordinate_file}",
                 )
-
-                if self.leg_type == _LegType.BOUND:
-                    stage_config.load_boresch_restraints(
-                        f"{ens_equil_output_dir}/restraint_{i + 1}.txt"
-                    )
 
             # Set configuration options
             stage_config.perturbed_residue_number = perturbed_resnum
