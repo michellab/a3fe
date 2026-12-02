@@ -94,6 +94,35 @@ def test_get_submission_cmds_extra_options():
         assert "#SBATCH --exclude=node1\n" in script
 
 
+def test_get_submission_cmds_prepend_script_lines():
+    """Check that empty options are omitted and setup commands follow directives."""
+    config = SlurmConfig(
+        partition="",
+        time="",
+        gres="",
+        output="",
+        extra_options={"account": "qt"},
+        prepend_script_lines=["module load gromacs"],
+    )
+    with TemporaryDirectory() as dirname:
+        config.get_submission_cmds(cmd="echo 'Test'", run_dir=dirname)
+        with open(os.path.join(dirname, "a3fe.sh"), "r") as f:
+            script = f.read()
+
+        assert script.splitlines() == [
+            "#!/bin/bash",
+            "#SBATCH --nodes=1",
+            "#SBATCH --ntasks-per-node=1",
+            "#SBATCH --account=qt",
+            "",
+            "module load gromacs",
+            "echo 'Test'",
+        ]
+        assert config.get_slurm_output_file_base(dirname) == os.path.join(
+            dirname, "slurm-"
+        )
+
+
 def test_get_output_file_base():
     """
     Test that the output file base is generated correctly.

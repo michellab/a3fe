@@ -197,6 +197,15 @@ also set other options:
 
     slurm_config = a3.SlurmConfig(partition="my-cluster-gpu-partition", time="12:00:00")
 
+Set ``prepend_script_lines`` to add shell commands after the ``#SBATCH`` directives
+and before the job command.
+
+.. code-block:: python
+
+    slurm_config = a3.SlurmConfig(prepend_script_lines=["module load gromacs"])
+
+Set ``gres=""`` to omit the ``--gres`` directive.
+
 .. note::
 
     The molecular dynamics simulations should be run on GPUs - they are unbearably slow on CPU. However, you may want to run the MBAR analysis on CPUs to minimise submissions to the CPU queue.
@@ -204,7 +213,9 @@ also set other options:
 
     .. code-block:: python
 
-        analysis_slurm_config = a3.SlurmConfig(partition="my-cluster-cpu-partition", time="00:10:00")
+        analysis_slurm_config = a3.SlurmConfig(
+            partition="my-cluster-cpu-partition", time="00:10:00", gres=""
+        )
         calc = a3.Calculation(slurm_config=slurm_config, analysis_slurm_config=analysis_slurm_config)
 
 Running Fast Non-Adaptive Calculations
